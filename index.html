@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dice Roller</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --border: #2e3352;
+    --accent: #7c3aed; --accent2: #a855f7; --text: #e2e8f0; --muted: #8892b0;
+    --success: #56d4a0; --error: #ff5572;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 1.25rem 2rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.75rem; }
+  header h1 { font-size: 1.25rem; font-weight: 700; color: var(--accent2); }
+  header span { color: var(--muted); font-size: 0.875rem; }
+
+  .main { flex: 1; display: grid; grid-template-columns: 1fr 320px; gap: 0; }
+
+  /* Left: controls + result */
+  .controls { padding: 1.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; border-right: 1px solid var(--border); }
+
+  .section-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.6rem; }
+
+  /* Dice grid */
+  .dice-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+  .die-btn {
+    padding: 0.6rem 0.5rem; border-radius: 8px; border: 2px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 0.85rem; font-weight: 700;
+    cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .die-btn:hover { border-color: var(--accent); color: var(--text); }
+  .die-btn.active { border-color: var(--accent); background: rgba(124,58,237,0.15); color: var(--accent2); }
+
+  /* Options row */
+  .options-row { display: flex; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 0.35rem; }
+  .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  .field input[type=number] {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 0.95rem; padding: 0.4rem 0.6rem; width: 80px; outline: none;
+  }
+  .field input[type=number]:focus { border-color: var(--accent); }
+
+  /* Custom sides row */
+  .custom-row { display: flex; align-items: center; gap: 0.75rem; }
+  .custom-row label { font-size: 0.85rem; color: var(--muted); }
+  .custom-row input { width: 90px; }
+
+  /* Roll button */
+  .roll-btn {
+    padding: 0.85rem 2.5rem; border-radius: 10px; border: none;
+    background: var(--accent); color: #fff; font-size: 1.05rem; font-weight: 800;
+    cursor: pointer; transition: all 0.15s; letter-spacing: 0.05em; align-self: flex-start;
+  }
+  .roll-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .roll-btn:active { transform: translateY(0); }
+
+  /* Result display */
+  .result-area {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.5rem; text-align: center; min-height: 120px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+  }
+  .result-dice-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .result-sum {
+    font-size: 3.5rem; font-weight: 900; color: var(--accent2); line-height: 1;
+    animation: pop 0.2s ease-out;
+  }
+  @keyframes pop { 0% { transform: scale(0.7); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+  .result-breakdown { font-size: 0.9rem; color: var(--muted); font-family: 'Cascadia Code', 'Consolas', monospace; }
+  .result-modifier { font-size: 0.85rem; color: var(--success); }
+  .result-empty { color: var(--muted); font-size: 0.95rem; }
+
+  /* Right: history */
+  .history-panel { display: flex; flex-direction: column; }
+  .history-header {
+    padding: 0.75rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .history-header h2 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .clear-history-btn {
+    font-size: 0.75rem; background: none; border: 1px solid var(--border); border-radius: 4px;
+    color: var(--muted); padding: 0.2rem 0.5rem; cursor: pointer;
+  }
+  .clear-history-btn:hover { border-color: var(--error); color: var(--error); }
+  .history-list { flex: 1; overflow-y: auto; max-height: calc(100vh - 80px); }
+  .history-item {
+    padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); display: flex;
+    align-items: center; justify-content: space-between; gap: 0.5rem;
+  }
+  .history-item:hover { background: var(--surface); }
+  .history-dice { font-size: 0.8rem; font-weight: 700; color: var(--accent2); min-width: 60px; }
+  .history-breakdown { font-size: 0.75rem; color: var(--muted); font-family: 'Cascadia Code', 'Consolas', monospace; flex: 1; }
+  .history-sum { font-size: 1rem; font-weight: 800; color: var(--text); min-width: 32px; text-align: right; }
+  .history-time { font-size: 0.7rem; color: var(--muted); }
+  .history-empty { padding: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.875rem; }
+
+  @media (max-width: 700px) {
+    .main { grid-template-columns: 1fr; }
+    .history-panel { border-top: 1px solid var(--border); }
+    .history-list { max-height: 300px; }
+    .dice-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚄ Dice Roller</h1>
+  <span>Crypto-random · d4 to d100 · Roll history</span>
+</header>
+
+<div class="main">
+  <div class="controls">
+
+    <div>
+      <div class="section-title">Select Die</div>
+      <div class="dice-grid">
+        <button class="die-btn" data-sides="4">d4</button>
+        <button class="die-btn active" data-sides="6">d6</button>
+        <button class="die-btn" data-sides="8">d8</button>
+        <button class="die-btn" data-sides="10">d10</button>
+        <button class="die-btn" data-sides="12">d12</button>
+        <button class="die-btn" data-sides="20">d20</button>
+        <button class="die-btn" data-sides="100">d100</button>
+        <button class="die-btn" data-sides="custom" id="customBtn">d?</button>
+      </div>
+    </div>
+
+    <div class="custom-row" id="customRow" style="display:none;">
+      <label for="customSides">Custom sides:</label>
+      <input type="number" id="customSides" min="2" max="10000" value="7" class="field">
+    </div>
+
+    <div class="options-row">
+      <div class="field">
+        <label for="numDice">Number of dice</label>
+        <input type="number" id="numDice" min="1" max="20" value="1">
+      </div>
+      <div class="field">
+        <label for="modifier">Modifier (+/−)</label>
+        <input type="number" id="modifier" min="-999" max="999" value="0">
+      </div>
+      <button class="roll-btn" id="rollBtn">Roll</button>
+    </div>
+
+    <div class="result-area" id="resultArea">
+      <div class="result-empty">Select a die and roll</div>
+    </div>
+
+  </div>
+
+  <div class="history-panel">
+    <div class="history-header">
+      <h2>Roll History</h2>
+      <button class="clear-history-btn" id="clearHistoryBtn">Clear</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">No rolls yet</div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+let selectedSides = 6;
+const history = [];
+
+// ── Crypto-safe random integer [1, sides] ──────────────────────────────────
+function cryptoRoll(sides) {
+  const max = Math.floor(0x100000000 / sides) * sides;
+  let r;
+  do {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    r = arr[0];
+  } while (r >= max);
+  return (r % sides) + 1;
+}
+
+// ── Die selector ───────────────────────────────────────────────────────────
+document.querySelectorAll('.die-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.die-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (btn.dataset.sides === 'custom') {
+      selectedSides = 'custom';
+      document.getElementById('customRow').style.display = 'flex';
+    } else {
+      selectedSides = parseInt(btn.dataset.sides);
+      document.getElementById('customRow').style.display = 'none';
+    }
+  });
+});
+
+// ── Roll ───────────────────────────────────────────────────────────────────
+document.getElementById('rollBtn').addEventListener('click', roll);
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); roll(); } });
+
+function roll() {
+  let sides = selectedSides;
+  if (sides === 'custom') {
+    sides = parseInt(document.getElementById('customSides').value) || 6;
+    if (sides < 2) sides = 2;
+  }
+  const num = Math.max(1, Math.min(20, parseInt(document.getElementById('numDice').value) || 1));
+  const mod = parseInt(document.getElementById('modifier').value) || 0;
+
+  const rolls = Array.from({ length: num }, () => cryptoRoll(sides));
+  const rawSum = rolls.reduce((a, b) => a + b, 0);
+  const total = rawSum + mod;
+  const diceLabel = `${num}d${sides}${mod !== 0 ? (mod > 0 ? '+' + mod : mod) : ''}`;
+
+  showResult(rolls, total, rawSum, mod, diceLabel);
+  addHistory(rolls, total, diceLabel);
+}
+
+function showResult(rolls, total, rawSum, mod, label) {
+  const area = document.getElementById('resultArea');
+  const breakdown = rolls.length > 1 ? `[${rolls.join(', ')}]` : '';
+  const modStr = mod !== 0 ? `<div class="result-modifier">Base: ${rawSum} ${mod > 0 ? '+' : '−'} ${Math.abs(mod)} modifier</div>` : '';
+  area.innerHTML = `
+    <div class="result-dice-label">${label}</div>
+    <div class="result-sum">${total}</div>
+    ${breakdown ? `<div class="result-breakdown">${breakdown}</div>` : ''}
+    ${modStr}
+  `;
+}
+
+function addHistory(rolls, total, label) {
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  history.unshift({ rolls, total, label, time });
+  if (history.length > 20) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!history.length) {
+    list.innerHTML = '<div class="history-empty">No rolls yet</div>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item">
+      <span class="history-dice">${h.label}</span>
+      <span class="history-breakdown">${h.rolls.length > 1 ? '[' + h.rolls.join(', ') + ']' : ''}</span>
+      <span class="history-sum">${h.total}</span>
+      <span class="history-time">${h.time}</span>
+    </div>
+  `).join('');
+}
+
+document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+  history.length = 0;
+  renderHistory();
+});
+</script>
+</body>
+</html>
